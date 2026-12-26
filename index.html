@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Holiday World postcard from Jaipur</title>
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600&family=Rozha+One&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--night:#1b1545;--dusk:#6d3a72;--rose:#d9786a;--stone:#b9534a;--glow:#ffc96b;--paper:#fff1dc;--ink:#3b1d32}
+*{box-sizing:border-box}
+body{margin:0;background:var(--night);color:var(--paper);font:400 1.05rem/1.6 Mukta,system-ui,sans-serif}
+h1,h2{font-family:"Rozha One",Georgia,serif;font-weight:400;line-height:1.15;margin:0}
+.sky{position:relative;height:clamp(560px,88vh,820px);overflow:hidden;background:linear-gradient(var(--night) 15%,var(--dusk) 60%,var(--rose))}
+header{position:relative;z-index:3;text-align:center;padding:calc(56px + env(safe-area-inset-top)) 16px 0}
+h1{font-size:clamp(2.2rem,7vw,4rem);text-shadow:0 2px 18px #0008}
+header p{margin:6px 0 0}
+#palace{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:min(900px,125%);filter:drop-shadow(0 0 30px #ff9d5c66)}
+.wire{position:absolute;top:0;left:0;width:100%;display:flex;justify-content:space-between;z-index:2;border-top:1px solid #0007}
+.wire i{width:8px;height:11px;border-radius:50%;background:var(--glow);box-shadow:0 0 12px 3px var(--glow);animation:twinkle 2.4s ease-in-out infinite alternate}
+.lantern{position:absolute;z-index:4;width:48px;height:64px;border:0;padding:0;cursor:pointer;border-radius:46% 46% 28% 28%;background:radial-gradient(circle at 50% 75%,#fff7c9,var(--glow) 40%,#e8602c);box-shadow:0 0 28px 8px #ffb04d88;animation:float 7s ease-in-out infinite alternate}
+.lantern::after{content:"";position:absolute;left:25%;right:25%;bottom:-4px;height:5px;background:#6b2a1d}
+.lantern:hover,.lantern.on{animation-play-state:paused;box-shadow:0 0 40px 16px #ffd27acc}
+#reveal{position:absolute;z-index:5;left:50%;bottom:18px;transform:translateX(-50%);width:min(520px,92%);margin:0;padding:12px 18px;background:#1b1545e6;border:1px solid var(--glow);border-radius:12px;text-align:center;overflow-wrap:anywhere}
+main{max-width:980px;margin:auto;padding:40px 18px calc(48px + env(safe-area-inset-bottom));display:grid;gap:32px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));align-items:start}
+.card{background:var(--paper);color:var(--ink);padding:26px;border-radius:4px;outline:2px solid var(--stone);outline-offset:-9px;box-shadow:0 16px 40px #0006}
+h2{font-size:1.8rem;color:#8e3339;margin-bottom:12px}
+#summary{font-size:1.2rem;white-space:pre-line;overflow-wrap:anywhere}
+label{display:block;font-weight:600}
+textarea{width:100%;min-height:130px;margin-top:6px;padding:12px;font:inherit;color:var(--ink);background:#fff;border:1px solid #a9766a;border-radius:6px;resize:vertical}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px}
+.send{font:600 1rem Mukta,system-ui,sans-serif;color:#fff;background:#8e3339;border:0;border-radius:40px;padding:11px 24px;cursor:pointer}
+.send:disabled{opacity:.6;cursor:wait}
+:focus-visible{outline:3px solid #2f7fd0;outline-offset:3px}
+#status:not(:empty){margin:14px 0 0;padding:10px 12px;border-radius:6px;background:#e3f3df;color:#1f5122}
+#status.error:not(:empty){background:#fbe0dc;color:#8a1c12}
+.link{background:none;border:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;padding:0}
+@keyframes float{from{transform:translate(0,18px) rotate(-3deg)}to{transform:translate(12px,-28px) rotate(3deg)}}
+@keyframes twinkle{to{opacity:.35}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<section class="sky">
+  <div class="wire" id="wire" aria-hidden="true"></div>
+  <header>
+    <h1 id="place">Holiday World</h1>
+    <p>A twilight postcard of gratitude from Hawa Mahal</p>
+  </header>
+  <div id="lanterns"></div>
+  <svg id="palace" viewBox="0 0 900 400" role="img" aria-label="Hawa Mahal glowing at twilight"></svg>
+  <p id="reveal" aria-live="polite">Gathering the lanterns…</p>
+</section>
+<main>
+  <article class="card">
+    <h2>What we are grateful for</h2>
+    <p id="summary" aria-live="polite">Opening the postcard…</p>
+    <button class="link" id="retry" type="button" hidden>Try loading again</button>
+  </article>
+  <section class="card">
+    <h2>Release a lantern</h2>
+    <form id="form" novalidate>
+      <label for="message">Your gratitude message</label>
+      <textarea id="message" maxlength="250" required aria-describedby="count status"></textarea>
+      <div class="row">
+        <span id="count">0 / 250</span>
+        <button class="send" id="send">Release lantern</button>
+      </div>
+      <p id="status" role="status"></p>
+    </form>
+  </section>
+</main>
+<script>
+(() => {
+  const API = "https://orgfarm-1dd00dc265.my.site.com/holidayworld/services/apexrest/holidayworld/v1/lantern";
+  const ticket = new URLSearchParams(location.search).get("ticket") || "";
+  const $ = id => document.getElementById(id);
+
+  // Palace: five tiers of arched jharokha windows, narrowing to the crown
+  let art = "";
+  const arch = (x, y, w, h, fill) =>
+    `<path d="M${x} ${y+h}V${y+w/2}Q${x} ${y} ${x+w/2} ${y-5}Q${x+w} ${y} ${x+w} ${y+w/2}V${y+h}Z" fill="${fill}"/>`;
+  [[15, 17], [50, 15], [120, 11], [190, 7], [260, 3]].forEach(([inset, bays], tier) => {
+    const y = 330 - tier * 62, width = 900 - inset * 2, step = width / bays;
+    art += `<rect x="${inset}" y="${y}" width="${width}" height="70" fill="#b9534a"/>`;
+    for (let i = 0; i < bays; i++) {
+      const x = inset + i * step, mid = x + step / 2;
+      art += arch(x + 3, y + 10, step - 6, 56, "#d9786a") +
+             arch(mid - 11, y + 22, 22, 34, "#ffc96b") +
+             `<path d="M${mid} ${y+18}V${y+56}M${mid-11} ${y+38}H${mid+11}" stroke="#8e3339" stroke-width="2"/>` +
+             `<path d="M${x+5} ${y+8}Q${mid} ${y-24} ${x+step-5} ${y+8}Z" fill="#a8434a" stroke="#fff1dc" stroke-width="1.5"/>`;
+    }
+    art += `<path d="M${inset} ${y+68}H${inset+width}" stroke="#fff1dc" stroke-width="3"/>`;
+  });
+  $("palace").innerHTML = art;
+
+  for (let i = 0; i < 28; i++) {
+    const bulb = document.createElement("i");
+    bulb.style.marginTop = 6 + Math.abs(Math.sin(i / 2.2)) * 24 + "px";
+    bulb.style.animationDelay = (i % 5) * -0.5 + "s";
+    $("wire").append(bulb);
+  }
+
+  async function request(options = {}) {
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 20000);
+    try {
+      const res = await fetch(API, { ...options, signal: stop.signal, credentials: "omit", cache: "no-store" });
+      let data = await res.json().catch(() => null);
+      // Apex methods that return a String can send JSON encoded twice
+      if (typeof data === "string") { try { data = JSON.parse(data); } catch {} }
+      if (!res.ok) {
+        const err = new Error((Array.isArray(data) ? data[0]?.message : data?.error || data?.message) || "");
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    } finally { clearTimeout(timer); }
+  }
+
+  function showLanterns(list) {
+    const spots = [[6, 33], [80, 30], [20, 49], [68, 47], [45, 38]];
+    const box = $("lanterns");
+    box.replaceChildren();
+    const messages = (Array.isArray(list) ? list : [])
+      .map(item => typeof item === "string" ? item : item?.message)
+      .filter(Boolean).slice(0, 5);
+    $("reveal").textContent = messages.length
+      ? "Hover over or tap a lantern to read its message."
+      : "The sky is waiting for its first lantern. Release one below.";
+    messages.forEach((message, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "lantern";
+      b.style.left = spots[i][0] + "%";
+      b.style.top = spots[i][1] + "%";
+      b.style.animationDelay = i * -1.6 + "s";
+      b.setAttribute("aria-label", `Lantern ${i + 1}: ${message}`);
+      const show = () => {
+        box.querySelectorAll(".on").forEach(n => n.classList.remove("on"));
+        b.classList.add("on");
+        $("reveal").textContent = message;
+      };
+      ["mouseenter", "focus", "click"].forEach(type => b.addEventListener(type, show));
+      box.append(b);
+    });
+  }
+
+  async function load() {
+    $("retry").hidden = true;
+    $("summary").textContent = "Opening the postcard…";
+    try {
+      const data = await request();
+      if (!data || typeof data !== "object") throw new Error();
+      $("place").textContent = data.location || "Jaipur";
+      $("summary").textContent = data.summary || "The story is still being written. Check back after a few more lanterns are approved.";
+      showLanterns(data.approvedLanterns);
+    } catch (e) {
+      $("summary").textContent = "The postcard couldn’t be loaded" + (e.status ? ` (error ${e.status})` : "") + ". Check your connection and try again.";
+      $("reveal").textContent = "The lanterns couldn’t be loaded.";
+      $("retry").hidden = false;
+    }
+  }
+
+  const field = $("message"), status = $("status");
+  const say = (text, isError) => { status.textContent = text; status.className = isError ? "error" : ""; };
+  const count = () => $("count").textContent = `${field.value.length} / 250`;
+  field.addEventListener("input", () => { count(); say(""); field.removeAttribute("aria-invalid"); });
+
+  $("form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const message = field.value.trim();
+    if (!message || message.length > 250) {
+      say(message ? "Shorten your message to 250 characters or fewer." : "Write a gratitude message before releasing your lantern.", true);
+      field.setAttribute("aria-invalid", "true");
+      field.focus();
+      return;
+    }
+    $("send").disabled = true;
+    $("send").textContent = "Releasing…";
+    say("");
+    try {
+      const data = await request({
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message, ticket })
+      });
+      if (data?.success !== true) throw new Error(data?.error || data?.message || "");
+      field.value = "";
+      count();
+      say("Your lantern is released. It is awaiting approval before it appears in the sky.");
+    } catch (e) {
+      const unsure = e.name === "AbortError" || e instanceof TypeError;
+      say(unsure
+        ? "We couldn’t confirm your lantern was received. Check your connection before trying again."
+        : "Your lantern wasn’t released. " + (e.message || "Please try again in a moment."), true);
+    } finally {
+      $("send").disabled = false;
+      $("send").textContent = "Release lantern";
+    }
+  });
+
+  load();
+  $("retry").addEventListener("click", load);
+})();
+</script>
+</body>
+</html>
